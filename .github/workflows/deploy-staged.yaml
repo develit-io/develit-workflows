@@ -67,6 +67,8 @@ on:
       # Cross-org nahrada inherit pro env-passthrough: caller posle kompaktni 1-line
       # JSON z konkretnich klicu (viz deploy-stable.yaml header) — NE toJSON(secrets).
       ENV_PASSTHROUGH_JSON: { required: false }
+      # Workspace-scoped Traks manage token. Optional; SDK analytics is opt-in.
+      TRAKS_API_TOKEN: { required: false }
 
 jobs:
   deploy:
@@ -170,6 +172,9 @@ jobs:
       # zapise .preview/url-<worker>.txt pro kazdy z nich.
       - name: Deploy (staged)
         env:
+          TRAKS_API_TOKEN: ${{ secrets.TRAKS_API_TOKEN }}
+          TRAKS_API_URL: ${{ vars.TRAKS_API_URL || 'https://traks.develit.io' }}
+          TRAKS_SCRIPT_URL: ${{ vars.TRAKS_SCRIPT_URL || 'https://collect.traks.develit.io/t.js' }}
           PREVIEW_IDS: ${{ steps.p.outputs.ids }}
           SKIP_PROVISION: '1' # provision probehl krok vyse (ids v PREVIEW_IDS)
           SKIP_MIGRATIONS: '1' # migrace probehly v Migrate kroku (nebo zadne nejsou)
