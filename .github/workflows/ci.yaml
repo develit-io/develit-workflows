@@ -44,6 +44,10 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     # wrangler types umí intermitentně viset (4.110, cryptobyte 07-14: 24 min) — bez limitu GH default 6 h
     timeout-minutes: 15
+    env:
+      # Nx 23+ ukládá cache default do ~/.nx/<hash workspace>/cache, ne do .nx/cache — actions/cache níž by
+      # nenašla cestu a nic neuložila ("Path Validation Error"). Pin do workspace dělá cestu deterministickou.
+      NX_CACHE_DIRECTORY: ${{ github.workspace }}/.nx/cache
     # actions:read → nrwl/nx-set-shas dotazuje Actions API (poslední úspěšný run na větvi) na push eventech.
     permissions:
       contents: read
@@ -95,6 +99,22 @@ jobs:
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      # Nx cache konzumenta (typecheck/test/build s `cache: true`) — bez ní každý PR běží s `Cache: 0/N hit`.
+      # Nx klíčuje záznamy obsahem (hash vstupů tasku), takže restore cache z jiného commitu je bezpečný:
+      # hit dostanou jen tasky s nezměněnými vstupy. Proto na rozdíl od bun cache výš používáme restore-keys,
+      # ale zúžené na stejný bun.lock — změna závislostí začne čistou cache, takže superset nenarůstá donekonečna.
+      # Spolu s .nx/cache se ukládá i SQLite index (.nx/workspace-data/*.db): úlohy bez `outputs` (typecheck, test)
+      # mají záznam jen v něm — bez DB je restore cache k ničemu (ověřeno: 0/N hit i po úspěšném restore).
+      # Krok MUSÍ být před bun install (isolated linker symlinkuje packages/*/node_modules a hashFiles by je počítal).
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data/*.db
+          key: nx-ci-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            nx-ci-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
 
       - run: bun install --frozen-lockfile
         env:
