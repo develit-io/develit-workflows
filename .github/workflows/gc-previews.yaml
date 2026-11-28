@@ -89,7 +89,12 @@ jobs:
       - run: bun install --frozen-lockfile
         env:
           DEVELIT_PACKAGES_TOKEN: ${{ secrets.DEVELIT_PACKAGES_TOKEN || github.token }}
-      # package je gh-free → cisla otevrenych PR dodame z gh pres --open-prs
+      # package je gh-free → cisla otevrenych PR dodame z gh pres --open-prs. `gh pr list` ma default --limit 30:
+      # open PR za limitem by gc vzal za orphan a cron (apply) smazal ZIVY preview → explicitni limit + fail-closed.
       - run: |
-          OPEN=$(gh pr list --state open --json number --jq '[.[].number] | join(",")')
+          PRS=$(gh pr list --state open --limit 1000 --json number)
+          if [ "$(jq length <<<"$PRS")" -ge 1000 ]; then
+            echo "::error::>= 1000 otevrenych PR — seznam muze byt useknuty, gc by smazal zive previews"; exit 1
+          fi
+          OPEN=$(jq -r '[.[].number] | join(",")' <<<"$PRS")
           bunx deploy-sdk gc --open-prs "$OPEN"
